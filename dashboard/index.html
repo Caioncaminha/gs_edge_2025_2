@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoWork Monitor - Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js" type="text/javascript"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .status-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #3498db;
+            margin: 10px 0;
+        }
+        .label {
+            color: #7f8c8d;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .alert {
+            color: #e74c3c;
+        }
+        .ok {
+            color: #27ae60;
+        }
+        #connection-status {
+            font-size: 0.8em;
+            color: #95a5a6;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>EcoWork Monitor</h1>
+            <p>Smart Home Office Environment Tracker</p>
+            <div id="connection-status">Connecting to MQTT...</div>
+        </header>
+
+        <div class="status-card">
+            <div class="label">System Status</div>
+            <div id="main-status" class="value ok">Waiting for data...</div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="label">Temperature</div>
+                <div id="temp" class="value">--°C</div>
+            </div>
+            <div class="card">
+                <div class="label">Humidity</div>
+                <div id="hum" class="value">--%</div>
+            </div>
+            <div class="card">
+                <div class="label">Presence</div>
+                <div id="presence" class="value">--</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // MQTT Configuration
+        const broker = "test.mosquitto.org";
+        const port = 8080; // WebSocket port
+        const topic = "ecowork/monitor/data";
+        
+        // Create a client instance
+        const clientID = "client-" + Math.floor(Math.random() * 10000);
+        const client = new Paho.MQTT.Client(broker, port, clientID);
+
+        // set callback handlers
+        client.onConnectionLost = onConnectionLost;
+        client.onMessageArrived = onMessageArrived;
+
+        // connect the client
+        console.log("Connecting to " + broker + ":" + port);
+        client.connect({onSuccess:onConnect, useSSL:false});
+
+        // called when the client connects
+        function onConnect() {
+            console.log("Connected");
+            document.getElementById("connection-status").innerText = "Connected to MQTT Broker";
+            document.getElementById("connection-status").style.color = "#27ae60";
+            client.subscribe(topic);
+        }
+
+        // called when the client loses its connection
+        function onConnectionLost(responseObject) {
+            if (responseObject.errorCode !== 0) {
+                console.log("onConnectionLost:"+responseObject.errorMessage);
+                document.getElementById("connection-status").innerText = "Connection Lost";
+                document.getElementById("connection-status").style.color = "#e74c3c";
+            }
+        }
+
+        // called when a message arrives
+        function onMessageArrived(message) {
+            console.log("Message Arrived: " + message.payloadString);
+            try {
+                const data = JSON.parse(message.payloadString);
+                
+                // Update UI
+                document.getElementById("temp").innerText = data.temp + "°C";
+                document.getElementById("hum").innerText = data.hum + "%";
+                document.getElementById("presence").innerText = data.presence;
+                
+                const statusEl = document.getElementById("main-status");
+                statusEl.innerText = data.status;
+                
+                if (data.status.includes("ALERT")) {
+                    statusEl.className = "value alert";
+                } else {
+                    statusEl.className = "value ok";
+                }
+
+            } catch (e) {
+                console.error("Error parsing JSON", e);
+            }
+        }
+    </script>
+</body>
+</html>
